@@ -101,9 +101,20 @@ router.post('/', (req: Request<Record<string, unknown>, Record<string, unknown>,
       }
 
       if (req.body.layout) {
-        const filePath: string = path.resolve(req.body.layout).toLowerCase()
-        const isForbiddenFile: boolean = (filePath.includes('ftp') || filePath.includes('ctf.key') || filePath.includes('encryptionkeys'))
-        if (!isForbiddenFile) {
+        if (typeof req.body.layout !== 'string' || req.body.layout.includes('\0')) {
+          next(new Error('File access not allowed'))
+          return
+        }
+
+        const viewsPath = path.resolve('views')
+        const filePath = path.resolve(viewsPath, req.body.layout)
+        const relative = path.relative(viewsPath, filePath)
+        const isSafePath = relative && !relative.startsWith('..') && !path.isAbsolute(relative) && !path.isAbsolute(req.body.layout)
+
+        const filePathLower = filePath.toLowerCase()
+        const isForbiddenFile = filePathLower.includes('ftp') || filePathLower.includes('ctf.key') || filePathLower.includes('encryptionkeys')
+
+        if (isSafePath && !isForbiddenFile) {
           res.render('dataErasureResult', {
             ...req.body,
             ...themeVars
